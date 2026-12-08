@@ -147,6 +147,32 @@ Finish these GUI checks after stage 1:
 - Launch Rectangle and grant Accessibility permission. Launch MeetingBar and grant
   the calendar permissions you want. These require interactive macOS consent.
 
+### Saved Rectangle settings
+
+`config/rectangle/com.knollsoft.Rectangle.plist` contains the Rectangle preferences
+saved from this Mac: shortcuts (including explicitly unassigned actions), snapping
+layouts, launch at login, and automatic update checking. Version and first-launch
+bookkeeping are excluded. Stage 1 installs Rectangle; it does not automatically
+import this snapshot.
+
+To restore it, quit Rectangle first, then run from the repository root:
+
+```sh
+/bin/bash <<'BASH'
+source mac/lib/common.sh
+require_mac
+mkdir -p "$BACKUP_DIR/defaults"
+if defaults read com.knollsoft.Rectangle >/dev/null 2>&1; then
+  defaults export com.knollsoft.Rectangle "$BACKUP_DIR/defaults/com.knollsoft.Rectangle.plist" || exit 1
+fi
+defaults import com.knollsoft.Rectangle "$MAC_DIR/config/rectangle/com.knollsoft.Rectangle.plist"
+log "Rectangle preferences restored. Backups: $BACKUP_DIR"
+BASH
+```
+
+Reopen Rectangle and check its shortcuts and snapping behaviour. Grant Accessibility
+permission if requested; macOS permissions are not included in the snapshot.
+
 ## 2. Git identity and GitHub access
 
 Run `bash mac/02-github.sh` in Terminal after stage 1. It prompts for author name

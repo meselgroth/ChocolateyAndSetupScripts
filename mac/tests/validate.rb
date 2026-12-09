@@ -6,10 +6,49 @@ require 'fileutils'
 require 'rexml/document'
 require_relative '../lib/dock'
 require_relative '../lib/vscode-keybindings'
+require_relative '../lib/rectangle'
 
 class SetupValidation < Minitest::Test
   MAC = File.expand_path('..', __dir__)
   HELPER = File.join(MAC, 'lib/configure.rb')
+
+  def test_rectangle_restores_saved_keys_and_stops_on_write_failure
+    Dir.mktmpdir do |dir|
+      path = "#{dir}/rectangle.plist"
+      File.write(path, '<plist><dict><key>enabled</key><false/><key>shortcut</key><dict><key>keyCode</key><integer>126</integer></dict></dict></plist>')
+      calls = []
+      RectangleSettings.restore(path) { |*args| calls << args; true }
+      assert_equal ['enabled', 'shortcut'], calls.map { |args| args[3] }
+      assert_equal '<false/>', calls.first.last
+      assert_includes calls.last.last, '<integer>126</integer>'
+      attempts = 0
+      assert_raises(RuntimeError) do
+        RectangleSettings.restore(path) { |*_| attempts += 1; false }
+      end
+      assert_equal 1, attempts
+    end
+  end
+
+  def test_rectangle_xml_values_round_trip_and_preserve_unsaved_preferences
+    Dir.mktmpdir do |dir|
+      domain = "#{dir}/rectangle"
+      out, status = Open3.capture2e('defaults', 'write', domain, 'personal', '-string', 'keep')
+      assert status.success?, out
+      RectangleSettings.restore("#{MAC}/config/rectangle/com.knollsoft.Rectangle.plist") do |*args|
+        args[2] = domain
+        out, status = Open3.capture2e(*args)
+        assert status.success?, out
+        status.success?
+      end
+      out, status = Open3.capture2e('defaults', 'export', domain, '-')
+      assert status.success?, out
+      dict = REXML::Document.new(out).elements['plist/dict']
+      assert_equal 'keep', DockCleanup.value(dict, 'personal').text
+      assert_equal 'true', DockCleanup.value(dict, 'launchOnLogin').name
+      assert_equal '126', DockCleanup.value(DockCleanup.value(dict, 'maximize'), 'keyCode').text
+      assert_equal 0, DockCleanup.value(dict, 'topHalf').elements.size
+    end
+  end
 
   def test_vscode_enter_open_preserves_jsonc_and_is_idempotent
     bindings = JSON.parse(File.read("#{MAC}/config/vscode/enter-open.json"))

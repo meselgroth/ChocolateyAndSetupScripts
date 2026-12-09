@@ -161,8 +161,10 @@ Finish these GUI checks after stage 1:
 `config/rectangle/com.knollsoft.Rectangle.plist` contains the Rectangle preferences
 saved from this Mac: shortcuts (including explicitly unassigned actions), snapping
 layouts, launch at login, and automatic update checking. Version and first-launch
-bookkeeping are excluded. Stage 1 installs Rectangle; it does not automatically
-import this snapshot.
+bookkeeping are excluded. Stage 1 installs Rectangle and automatically restores
+the saved keys, preserving other preferences and backing up the existing domain.
+Quit Rectangle before running stage 1; setup stops rather than changing preferences
+while Rectangle is running. Reopen it afterward to load the restored settings.
 
 To restore it, quit Rectangle first, then run from the repository root:
 
@@ -170,11 +172,8 @@ To restore it, quit Rectangle first, then run from the repository root:
 /bin/bash <<'BASH'
 source mac/lib/common.sh
 require_mac
-mkdir -p "$BACKUP_DIR/defaults"
-if defaults read com.knollsoft.Rectangle >/dev/null 2>&1; then
-  defaults export com.knollsoft.Rectangle "$BACKUP_DIR/defaults/com.knollsoft.Rectangle.plist" || exit 1
-fi
-defaults import com.knollsoft.Rectangle "$MAC_DIR/config/rectangle/com.knollsoft.Rectangle.plist"
+source mac/lib/rectangle.sh
+configure_rectangle
 log "Rectangle preferences restored. Backups: $BACKUP_DIR"
 BASH
 ```

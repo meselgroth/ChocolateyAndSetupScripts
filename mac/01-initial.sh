@@ -25,6 +25,8 @@ if [ ! -x /opt/homebrew/bin/brew ]; then
 fi
 require_brew
 bundle Brewfile.initial
+source "$MAC_DIR/lib/rectangle.sh"
+configure_rectangle
 source "$MAC_DIR/lib/vscode.sh"
 ensure_vscode
 configure_vscode_enter_open

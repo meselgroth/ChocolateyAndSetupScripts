@@ -86,6 +86,15 @@ scrollbars to jump. Terminal uses its built-in Pro profile, plus the shell chang
 Home/End and selection variants use `DefaultKeyBinding.dict` in Cocoa text fields;
 Chrome, Terminal and IntelliJ may implement their own text handling.
 
+Stage 1 also preserves the native window-management preferences saved from this
+Mac: dragging windows to the screen edges does not tile them, dragging to the top
+does not fill the screen or enter Mission Control, and tiled windows have no
+margins. These are saved as `EnableTilingByEdgeDrag`, `EnableTopTilingByEdgeDrag`
+and `EnableTiledWindowMargins` in `com.apple.WindowManager`, plus
+`enterMissionControlByTopWindowDrag` in `com.apple.dock`, all set to false.
+Check Desktop & Dock settings after macOS upgrades because preference keys can
+change. Rectangle's settings snapshot is documented below.
+
 App shortcuts are merged into existing dictionaries:
 
 | App | Shortcut | Action |

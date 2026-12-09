@@ -71,6 +71,11 @@ set_default com.apple.finder AppleShowAllFiles -bool true
 set_default com.apple.finder ShowPathbar -bool true
 set_default com.apple.dock tilesize -int 24
 set_default com.apple.dock minimize-to-application -bool true
+# Keep native drag tiling and top-edge Mission Control disabled alongside Rectangle.
+set_default com.apple.WindowManager EnableTilingByEdgeDrag -bool false
+set_default com.apple.WindowManager EnableTopTilingByEdgeDrag -bool false
+set_default com.apple.WindowManager EnableTiledWindowMargins -bool false
+set_default com.apple.dock enterMissionControlByTopWindowDrag -bool false
 source "$MAC_DIR/lib/menu-bar.sh"
 configure_menu_bar
 set_default com.apple.Terminal 'Default Window Settings' -string Pro

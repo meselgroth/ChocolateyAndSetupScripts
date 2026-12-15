@@ -30,7 +30,7 @@ The setup is deliberately not one large script: each stage is selected explicitl
 ## 1. macOS, Chrome and terminal
 
 Installs Command Line Tools (full Xcode is unnecessary for this baseline), native
-Homebrew, Git, GitHub CLI, Chrome, VS Code, KDiff3, Rectangle and MeetingBar. Uses Apple's
+Homebrew, Git, GitHub CLI, Chrome, iTerm2, VS Code, KDiff3, Rectangle and MeetingBar. Uses Apple's
 bundled zsh with Oh My Zsh, upstream nvm v0.41.0 and Node LTS. nvm is installed
 upstream rather than through Homebrew, following the
 [nvm instructions](https://github.com/nvm-sh/nvm#installing-and-updating).
@@ -38,6 +38,7 @@ Homebrew and Oh My Zsh use their upstream current installers; review their URLs
 in the script before applying. Existing nvm and Oh My Zsh installs are retained.
 Homebrew runs with `NONINTERACTIVE=1` to skip its Return/Enter confirmation.
 Stage 1 first validates sudo access, which may request your administrator password.
+Run stage 1 from Apple Terminal with iTerm2 closed so its saved settings can be restored.
 
 If developer tools are missing, stage 1 discovers the newest compatible stable
 **Command Line Tools for Xcode** package offered by `softwareupdate`, installs
@@ -155,6 +156,40 @@ Finish these GUI checks after stage 1:
   `defaults -currentHost import DOMAIN path/to/DOMAIN.currentHost.plist`.
 - Launch Rectangle and grant Accessibility permission. Launch MeetingBar and grant
   the calendar permissions you want. These require interactive macOS consent.
+
+### Saved iTerm2 settings
+
+`config/iterm2/com.googlecode.iterm2.plist` contains the preferences exported from
+this Mac: the Default profile (Monaco 12, colours, keyboard mappings and terminal
+behaviour), pointer actions, text input preferences and automatic update settings.
+Session state, window positions, migration flags and update history are excluded.
+The profile's saved working directory is `~`; the restore helper expands it to the
+installing user's home directory instead of retaining this Mac's personal path.
+
+Stage 1 installs iTerm2 through Homebrew, backs up the existing preference domain,
+then restores the saved keys. Other preferences and additional profiles are
+preserved. Profiles with the same GUID receive the saved settings while retaining
+keys absent from the snapshot. The saved Default profile becomes the default.
+Preferences are written locally; the repository does not become a live sync folder.
+Quit iTerm2 first: setup stops rather than changing preferences while it is running.
+The saved preferences take effect when iTerm2 next opens.
+
+To restore only iTerm2 settings, quit it and run from Apple Terminal at the repository root:
+
+```sh
+/bin/bash <<'BASH'
+source mac/lib/common.sh
+require_mac
+source mac/lib/iterm2.sh
+configure_iterm2
+log "iTerm2 preferences restored. Backups: $BACKUP_DIR"
+BASH
+```
+
+Reopen iTerm2 and check the Default profile, colours, font and keyboard shortcuts.
+This snapshot covers the preference domain, rather than the broader data included
+in iTerm2's [Export All Settings and Data](https://iterm2.com/documentation-preferences-general.html)
+feature; saved sessions, scripts, credentials and chat databases are not copied.
 
 ### Saved Rectangle settings
 

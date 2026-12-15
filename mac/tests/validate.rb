@@ -7,10 +7,124 @@ require 'rexml/document'
 require_relative '../lib/dock'
 require_relative '../lib/vscode-keybindings'
 require_relative '../lib/rectangle'
+require_relative '../lib/iterm2'
 
 class SetupValidation < Minitest::Test
   MAC = File.expand_path('..', __dir__)
   HELPER = File.join(MAC, 'lib/configure.rb')
+
+  def test_iterm2_restores_portable_settings_preserves_profiles_and_is_repeatable
+    Dir.mktmpdir do |dir|
+      domain = "#{dir}/iterm2"
+      saved = File.read("#{MAC}/config/iterm2/com.googlecode.iterm2.plist")
+      guid = ITerm2Settings.entries(REXML::Document.new(saved).elements['plist/dict']).fetch('Default Bookmark Guid').text
+      original = "<plist><dict><key>personal</key><string>keep</string><key>New Bookmarks</key><array><dict><key>Guid</key><string>#{guid}</string><key>Personal Key</key><string>keep</string><key>Normal Font</key><string>old</string></dict><dict><key>Guid</key><string>other</string><key>Name</key><string>Personal</string></dict></array></dict></plist>"
+      out, status = Open3.capture2e('defaults', 'import', domain, '-', stdin_data: original)
+      assert status.success?, out
+      previous = nil
+      2.times do
+        current, status = Open3.capture2e('defaults', 'export', domain, '-')
+        assert status.success?, current
+        ITerm2Settings.restore(saved, current) do |*command|
+          command[2] = domain
+          out, status = Open3.capture2e(*command)
+          assert status.success?, out
+          status.success?
+        end
+        result, status = Open3.capture2e('defaults', 'export', domain, '-')
+        assert status.success?, result
+        assert_equal previous, result if previous
+        previous = result
+      end
+      values = ITerm2Settings.entries(REXML::Document.new(previous).elements['plist/dict'])
+      assert_equal 'keep', values.fetch('personal').text
+      profiles = ITerm2Settings.profiles(values.fetch('New Bookmarks'))
+      assert_equal [guid, 'other'], profiles.keys
+      profile = ITerm2Settings.entries(profiles.fetch(guid))
+      assert_equal 'keep', profile.fetch('Personal Key').text
+      assert_equal 'Monaco 12', profile.fetch('Normal Font').text
+      assert_equal Dir.home, profile.fetch('Working Directory').text
+      assert_equal 8, ITerm2Settings.entries(profile.fetch('Keyboard Map')).size
+      assert_equal guid, values.fetch('Default Bookmark Guid').text
+      assert_equal 6, ITerm2Settings.entries(values.fetch('PointerActions')).size
+      fresh = ITerm2Settings.values(saved, '<plist><dict/></plist>', '/Users/new-user')
+      profile = ITerm2Settings.entries(ITerm2Settings.profiles(fresh.fetch('New Bookmarks')).fetch(guid))
+      assert_equal '/Users/new-user', profile.fetch('Working Directory').text
+      refute fresh.keys.any? { |key| key.start_with?('NoSync', 'NSWindow Frame') }
+      refute_includes fresh.keys, 'iTerm Version'
+    end
+  end
+
+  def test_iterm2_rejects_invalid_profiles_before_writing_and_stops_on_failure
+    invalid = '<plist><dict><key>New Bookmarks</key><array><dict><key>Name</key><string>Missing Guid</string></dict></array></dict></plist>'
+    calls = []
+    assert_raises(RuntimeError) do
+      ITerm2Settings.restore(invalid, '<plist><dict/></plist>') { |*command| calls << command; true }
+    end
+    assert_empty calls
+    valid = '<plist><dict><key>first</key><true/><key>second</key><false/></dict></plist>'
+    assert_raises(RuntimeError) do
+      ITerm2Settings.restore(valid, '<plist><dict/></plist>') { |*command| calls << command; false }
+    end
+    assert_equal 1, calls.size
+  end
+
+  def test_iterm2_cli_handles_a_fresh_domain_and_rejects_export_errors
+    Dir.mktmpdir do |dir|
+      File.write("#{dir}/defaults", <<~'BASH')
+        #!/bin/bash
+        case "$1" in
+          export) exit 1 ;;
+          domains) printf '%s\n' "$TEST_DOMAINS" ;;
+          write) printf '%s\n' "$3" >> "$TEST_CALLS" ;;
+          *) exit 2 ;;
+        esac
+      BASH
+      FileUtils.chmod(0755, "#{dir}/defaults")
+      env = { 'PATH' => "#{dir}:/usr/bin:/bin", 'TEST_CALLS' => "#{dir}/calls", 'TEST_DOMAINS' => 'example.other' }
+      command = ['/usr/bin/ruby', "#{MAC}/lib/iterm2.rb", "#{MAC}/config/iterm2/com.googlecode.iterm2.plist"]
+      out, status = Open3.capture2e(env, *command)
+      assert status.success?, out
+      assert_includes File.read("#{dir}/calls"), 'New Bookmarks'
+      File.delete("#{dir}/calls")
+      env['TEST_DOMAINS'] = "example.other, #{ITerm2Settings::DOMAIN}"
+      out, status = Open3.capture2e(env, *command)
+      refute status.success?, out
+      assert_includes out, 'Could not export iTerm2 preferences'
+      refute File.exist?("#{dir}/calls")
+    end
+  end
+
+  def test_iterm2_requires_a_closed_app_and_backs_up_once
+    [0, 1, 2].each do |process_status|
+      Dir.mktmpdir do |dir|
+        script = <<~'BASH'
+          source "$1/lib/common.sh"
+          source "$1/lib/iterm2.sh"
+          BACKUP_DIR="$TEST_DIR/backups"
+          pgrep() { return "$TEST_PROCESS_STATUS"; }
+          defaults() {
+            printf '%s\n' "$*" >> "$TEST_DIR/calls"
+            if [ "$1" = export ]; then printf 'original preferences' > "$3"; fi
+          }
+          run() { printf 'RUN %s\n' "$*" >> "$TEST_DIR/calls"; }
+          configure_iterm2
+          configure_iterm2
+        BASH
+        env = { 'TEST_DIR' => dir, 'TEST_PROCESS_STATUS' => process_status.to_s }
+        out, status = Open3.capture2e(env, '/bin/bash', '-c', script, 'test', MAC)
+        if process_status == 1
+          assert status.success?, out
+          assert_equal 'original preferences', File.read("#{dir}/backups/defaults/com.googlecode.iterm2.plist")
+          assert_equal 1, File.read("#{dir}/calls").lines.count { |line| line.start_with?('export ') }
+        else
+          refute status.success?, out
+          refute File.exist?("#{dir}/calls")
+          refute File.exist?("#{dir}/backups")
+        end
+      end
+    end
+  end
 
   def test_rectangle_restores_saved_keys_and_stops_on_write_failure
     Dir.mktmpdir do |dir|

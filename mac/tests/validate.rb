@@ -8,73 +8,10 @@ require_relative '../lib/dock'
 require_relative '../lib/vscode-keybindings'
 require_relative '../lib/rectangle'
 require_relative '../lib/iterm2'
-require_relative '../lib/finder-keys'
 
 class SetupValidation < Minitest::Test
   MAC = File.expand_path('..', __dir__)
   HELPER = File.join(MAC, 'lib/configure.rb')
-
-  def test_finder_rule_preserves_personal_profiles_and_mappings_and_is_repeatable
-    personal = { 'description' => 'my Return rule', 'manipulators' => [] }
-    inactive = { 'name' => 'Other', 'selected' => false, 'complex_modifications' => { 'rules' => [personal] } }
-    config = {
-      'global' => { 'show_in_menu_bar' => false },
-      'profiles' => [inactive, {
-        'name' => 'Personal', 'selected' => true,
-        'simple_modifications' => [{ 'from' => { 'key_code' => 'caps_lock' }, 'to' => [{ 'key_code' => 'escape' }] }],
-        'complex_modifications' => { 'parameters' => { 'basic.to_if_alone_timeout_milliseconds' => 400 }, 'rules' => [personal] }
-      }]
-    }
-    before = Marshal.load(Marshal.dump(config))
-    asset = JSON.parse(File.read("#{MAC}/config/karabiner/finder-enter-open.json"))
-    result = FinderKeys.merge(config, asset)
-    assert_equal before['global'], result['global']
-    assert_equal before['profiles'].first, result['profiles'].first
-    active = result['profiles'].last
-    assert_equal before['profiles'].last['simple_modifications'], active['simple_modifications']
-    assert_equal before['profiles'].last['complex_modifications']['parameters'], active['complex_modifications']['parameters']
-    rules = active['complex_modifications']['rules']
-    assert_equal [asset['rules'].first, personal], rules
-    assert_equal result, FinderKeys.merge(Marshal.load(Marshal.dump(result)), asset)
-    assert_raises(RuntimeError) { FinderKeys.merge({ 'profiles' => [inactive] }, asset) }
-    assert_raises(RuntimeError) { FinderKeys.merge({ 'profiles' => [{ 'selected' => true }, { 'selected' => true }] }, asset) }
-  end
-
-  def test_finder_rule_guards_text_input_and_modified_enter_for_both_keys
-    asset = JSON.parse(File.read("#{MAC}/config/karabiner/finder-enter-open.json"))
-    manipulators = asset.fetch('rules').first.fetch('manipulators')
-    assert_equal ['return_or_enter', 'keypad_enter'], manipulators.map { |entry| entry['from']['key_code'] }
-    manipulators.each do |entry|
-      assert_equal ['caps_lock'], entry['from']['modifiers']['optional']
-      assert_equal [{ 'key_code' => 'o', 'modifiers' => ['left_command'], 'repeat' => false }], entry['to']
-      conditions = entry['conditions']
-      assert_equal ['^com\\.apple\\.finder$'], conditions.find { |condition| condition['type'] == 'frontmost_application_if' }['bundle_identifiers']
-      assert_includes conditions.find { |condition| condition['type'] == 'expression_if' }['expression'], "like 'AX*'"
-      excluded = conditions.find { |condition| condition['type'] == 'expression_unless' }['expression']
-      assert_includes excluded, "like 'AXText*'"
-      assert_includes excluded, "== 'AXComboBox'"
-    end
-  end
-
-  def test_finder_cli_rejects_bad_configuration_without_overwriting_it
-    Dir.mktmpdir do |dir|
-      path = "#{dir}/karabiner.json"
-      command = ['/usr/bin/ruby', "#{MAC}/lib/finder-keys.rb", path, "#{MAC}/config/karabiner/finder-enter-open.json"]
-      out, status = Open3.capture2e(*command)
-      assert status.success?, out
-      first = File.read(path)
-      assert_equal [], JSON.parse(first)['profiles'].first['fn_function_keys']
-      out, status = Open3.capture2e(*command)
-      assert status.success?, out
-      assert_equal first, File.read(path)
-      ['{broken', '{"profiles":[]}', '{"profiles":[{"selected":true,"complex_modifications":{"rules":false}}]}'].each do |original|
-        File.write(path, original)
-        _, status = Open3.capture2e(*command)
-        refute status.success?
-        assert_equal original, File.read(path)
-      end
-    end
-  end
 
   def test_iterm2_restores_portable_settings_preserves_profiles_and_is_repeatable
     Dir.mktmpdir do |dir|

@@ -30,8 +30,7 @@ The setup is deliberately not one large script: each stage is selected explicitl
 ## 1. macOS, Chrome and terminal
 
 Installs Command Line Tools (full Xcode is unnecessary for this baseline), native
-Homebrew, Git, GitHub CLI, Chrome, iTerm2, VS Code, KDiff3, Rectangle, MeetingBar
-and Karabiner-Elements. Uses Apple's
+Homebrew, Git, GitHub CLI, Chrome, iTerm2, VS Code, KDiff3, Rectangle and MeetingBar. Uses Apple's
 bundled zsh with Oh My Zsh, upstream nvm v0.41.0 and Node LTS. nvm is installed
 upstream rather than through Homebrew, following the
 [nvm instructions](https://github.com/nvm-sh/nvm#installing-and-updating).
@@ -108,44 +107,10 @@ App shortcuts are merged into existing dictionaries:
 | Finder | F2 | Rename |
 | Finder | Cmd+O | Open selected file or folder |
 
-Finder handles unmodified Return as Rename before its menu shortcuts; assigning
-Return to Open only changes the menu display. Stage 1 restores the Open menu's
-Cmd+O binding and installs a Finder-only **Karabiner-Elements 16+** rule for Return
-and keypad Enter. The rule sends Cmd+O outside text fields, following
-[Karabiner's Finder example](https://karabiner-elements.pqrs.org/docs/json/typical-complex-modifications-examples/#open-files-in-finder-using-the-return-key).
-It leaves text fields and combo boxes alone, requires an available Accessibility
-role, and leaves modified Return combinations and F2 unchanged. Key repeat is
-disabled for this action to avoid opening files repeatedly while holding Return.
-
-The helper backs up and merges only its named rule into the selected Karabiner
-profile, preserving personal rules, other profiles and device settings. It also
-installs the rule under `assets/complex_modifications/mac-setup-finder.json`.
-Existing configurations must be valid JSON and have exactly one selected profile;
-unsupported/malformed files are left untouched. New configurations leave function
-key remaps empty so F2 retains the Mac's existing function-key behaviour.
-
-Launch Karabiner-Elements and finish its **Setup** tab: enable its background
-service, grant **Accessibility** to Karabiner-Core-Service, and allow its virtual
-keyboard system extension as requested. See the vendor's
-[required macOS settings](https://karabiner-elements.pqrs.org/docs/manual/misc/required-macos-settings/).
-The script cannot approve these macOS permissions. Relaunch Finder after applying
-the menu correction. Verify Return opens selected files/folders, F2 renames, and
-Return confirms rename/search/Go to Folder. A saved rule is not proof that the
-driver and permissions are active.
-
-To apply only this change (without rerunning stage 1):
-
-```sh
-brew install --cask karabiner-elements
-/bin/bash <<'BASH'
-source mac/lib/common.sh
-require_mac
-source mac/lib/finder-keys.sh
-configure_finder_enter_open
-killall Finder
-log "Backups: $BACKUP_DIR"
-BASH
-```
+Finder's native shortcuts to open selected files or folders are **Cmd+O** and
+**Cmd+Down Arrow**. Return retains Finder's built-in Rename behaviour; F2 is
+also assigned to Rename. Stage 1 restores Open to Cmd+O to correct the earlier
+ineffective Return menu shortcut. No additional keyboard utility is installed.
 
 Stage 1 also makes Return open a file (or expand a folder) in VS Code's file
 explorer via `list.select`, scoped to `filesExplorerFocus && !inputFocus`.
@@ -153,9 +118,9 @@ This follows [VS Code's documented explorer binding](https://code.visualstudio.c
 It merges one marked block into the default profile's `Code/User/keybindings.json`,
 preserving personal JSONC entries and comments. VS Code reloads that file live;
 named profiles have separate keybinding files and are not changed. Text editing,
-rename inputs and terminals retain their normal Return behaviour. The Karabiner
-rule applies only to Finder. IntelliJ already uses Enter to navigate from Project
-to source; browsers, Spotlight and Open dialogs use Return to activate selections.
+rename inputs and terminals retain their normal Return behaviour. IntelliJ
+already uses Enter to navigate from Project to source; browsers, Spotlight and
+Open dialogs use Return to activate selections.
 
 These use English menu labels and must be checked in the running apps; a localized
 or renamed menu item needs the exact current title in the script. Chrome's new
@@ -167,9 +132,10 @@ Finish these GUI checks after stage 1:
 - In Keyboard settings, confirm F1–F12 act as standard function keys. Disable or
   reassign the system Show Desktop F11 shortcut so IntelliJ receives F11.
 - In Chrome, verify all three requested shortcuts. Confirm Cmd+H opens history.
-- In Finder, verify Return opens a selected file/folder, F2 renames it, Return
-  confirms that rename, and the path bar/hidden files show. In VS Code's file
-  explorer, verify Return opens files/expands folders and confirms rename input.
+- In Finder, verify Cmd+O or Cmd+Down Arrow opens a selected file/folder, F2
+  renames it, Return confirms that rename, and the path bar/hidden files show.
+  In VS Code's file explorer, verify Return opens files/expands folders and confirms
+  rename input.
 - Stage 1 removes Calendar, Mail, Contacts, Maps, Messages, Music, News, Siri and
   Reminders from pinned and recent Dock entries, preserving other icons and their
   order. Apple bundle IDs distinguish them from Yahoo Mail, Google Calendar or

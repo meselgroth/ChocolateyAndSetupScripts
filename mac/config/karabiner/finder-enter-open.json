@@ -1,0 +1,30 @@
+{
+  "title": "mac-setup Finder keys",
+  "rules": [
+    {
+      "description": "mac-setup: Return opens Finder items outside text fields",
+      "manipulators": [
+        {
+          "type": "basic",
+          "from": { "key_code": "return_or_enter", "modifiers": { "optional": ["caps_lock"] } },
+          "to": [{ "key_code": "o", "modifiers": ["left_command"], "repeat": false }],
+          "conditions": [
+            { "type": "frontmost_application_if", "bundle_identifiers": ["^com\\.apple\\.finder$"] },
+            { "type": "expression_if", "expression": "accessibility.focused_ui_element.role_string like 'AX*'" },
+            { "type": "expression_unless", "expression": "accessibility.focused_ui_element.role_string like 'AXText*' or accessibility.focused_ui_element.role_string == 'AXComboBox'" }
+          ]
+        },
+        {
+          "type": "basic",
+          "from": { "key_code": "keypad_enter", "modifiers": { "optional": ["caps_lock"] } },
+          "to": [{ "key_code": "o", "modifiers": ["left_command"], "repeat": false }],
+          "conditions": [
+            { "type": "frontmost_application_if", "bundle_identifiers": ["^com\\.apple\\.finder$"] },
+            { "type": "expression_if", "expression": "accessibility.focused_ui_element.role_string like 'AX*'" },
+            { "type": "expression_unless", "expression": "accessibility.focused_ui_element.role_string like 'AXText*' or accessibility.focused_ui_element.role_string == 'AXComboBox'" }
+          ]
+        }
+      ]
+    }
+  ]
+}

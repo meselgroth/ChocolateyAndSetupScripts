@@ -91,7 +91,8 @@ set_default com.google.Chrome NSUserKeyEquivalents -dict-add 'Open Location…' 
 set_default com.google.Chrome NSUserKeyEquivalents -dict-add 'Show Full History' '@h'
 set_default com.google.Chrome NSUserKeyEquivalents -dict-add 'Hide Google Chrome' '@~h'
 set_default com.apple.finder NSUserKeyEquivalents -dict-add Rename $'\357\234\205'
-set_default com.apple.finder NSUserKeyEquivalents -dict-add Open $'\r'
+source "$MAC_DIR/lib/finder-keys.sh"
+configure_finder_enter_open
 source "$MAC_DIR/lib/apple-apps.sh"
 configure_apple_apps
 log "Stage 1 finished. Restart apps or log out/in to apply preferences. Backups: $BACKUP_DIR"
